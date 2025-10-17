@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vegetable Classifier</title>
+    <!-- Tailwind CSS for modern styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .file-input-label {
+            cursor: pointer;
+            transition: all 0.2s ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 flex items-center justify-center min-h-screen">
+
+    <main class="bg-white rounded-2xl shadow-xl w-full max-w-lg p-8 m-4">
+        
+        <!-- Header Section -->
+        <div class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-green-600">Vegetable Classifier</h1>
+            <p class="text-gray-500 mt-2">Upload a PNG image to identify the vegetable.</p>
+        </div>
+
+        <!-- Image Upload and Preview Section -->
+        <div class="mb-6">
+            <label for="imageUpload" class="file-input-label block w-full text-center p-6 border-2 border-dashed border-gray-300 rounded-lg hover:border-green-500 hover:bg-green-50">
+                <span id="upload-text">Click to upload an image</span>
+                <input type="file" id="imageUpload" class="hidden" accept="image/png">
+            </label>
+            <div id="image-preview-container" class="mt-4 hidden text-center">
+                <img id="image-preview" src="#" alt="Image Preview" class="max-w-full max-h-64 mx-auto rounded-lg shadow-md"/>
+            </div>
+        </div>
+        
+        <!-- Predict Button -->
+        <button id="predict-button" class="w-full bg-green-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-opacity-50 transition-transform transform hover:scale-105 disabled:bg-gray-400 disabled:cursor-not-allowed disabled:transform-none" disabled>
+            Predict
+        </button>
+
+        <!-- Result Display Section -->
+        <div id="result-container" class="mt-8 text-center hidden">
+             <h2 class="text-2xl font-semibold text-gray-700">Prediction Result</h2>
+             <div class="mt-4 bg-green-100 p-6 rounded-lg">
+                <p id="result-text" class="text-3xl font-bold text-green-800"></p>
+                <p id="confidence-text" class="text-md text-gray-600 mt-1"></p>
+             </div>
+        </div>
+
+        <!-- Error Display -->
+        <div id="error-container" class="mt-6 text-center hidden bg-red-100 text-red-700 p-4 rounded-lg">
+            <p id="error-text"></p>
+        </div>
+
+    </main>
+
+    <script>
+        const imageUpload = document.getElementById('imageUpload');
+        const imagePreview = document.getElementById('image-preview');
+        const imagePreviewContainer = document.getElementById('image-preview-container');
+        const predictButton = document.getElementById('predict-button');
+        const resultContainer = document.getElementById('result-container');
+        const resultText = document.getElementById('result-text');
+        const confidenceText = document.getElementById('confidence-text');
+        const uploadText = document.getElementById('upload-text');
+        const errorContainer = document.getElementById('error-container');
+        const errorText = document.getElementById('error-text');
+
+        let selectedFile = null;
+
+        // Handle file selection and preview
+        imageUpload.addEventListener('change', () => {
+            selectedFile = imageUpload.files[0];
+            if (selectedFile) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    imagePreview.src = e.target.result;
+                    imagePreviewContainer.classList.remove('hidden');
+                    uploadText.textContent = `Selected: ${selectedFile.name}`;
+                    predictButton.disabled = false;
+                    resultContainer.classList.add('hidden');
+                    errorContainer.classList.add('hidden');
+                };
+                reader.readAsDataURL(selectedFile);
+            }
+        });
+
+        // Handle prediction button click
+        predictButton.addEventListener('click', async () => {
+            if (!selectedFile) return;
+
+            // Show loading state
+            predictButton.disabled = true;
+            predictButton.textContent = 'Analyzing...';
+            resultContainer.classList.add('hidden');
+            errorContainer.classList.add('hidden');
+
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+
+            try {
+                // Send image to the backend
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const data = await response.json();
+
+                // Display the result
+                if (data.error) {
+                    throw new Error(data.error);
+                }
+                
+                resultText.textContent = data.prediction;
+                confidenceText.textContent = `Confidence: ${(data.confidence * 100).toFixed(2)}%`;
+                resultContainer.classList.remove('hidden');
+
+            } catch (error) {
+                console.error('Prediction error:', error);
+                errorText.textContent = `Failed to get prediction. ${error.message}`;
+                errorContainer.classList.remove('hidden');
+            } finally {
+                // Reset button state
+                predictButton.disabled = false;
+                predictButton.textContent = 'Predict';
+            }
+        });
+    </script>
+
+</body>
+</html>
